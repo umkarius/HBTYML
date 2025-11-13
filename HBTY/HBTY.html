@@ -1,0 +1,260 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Фотоальбом с музыкой</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #000;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .slideshow-container {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
+    .slide {
+      position: absolute;
+      max-width: 100%;
+      max-height: 100%;
+      opacity: 0;
+      transition: opacity 1s ease-in-out;
+      object-fit: contain;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+      border-radius: 16px;
+    }
+
+    .slide.active {
+      opacity: 1;
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 8px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      font-size: 14px;
+    }
+
+    .btn {
+      border: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .indicator {
+      font-size: 13px;
+      opacity: 0.8;
+    }
+
+    .music-status {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    /* Оверлей, если браузер не дал автозапуск музыки */
+    .start-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #333 0, #000 55%, #000 100%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .start-overlay h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .start-overlay p {
+      font-size: 15px;
+      opacity: 0.8;
+      margin-bottom: 20px;
+    }
+
+    .start-overlay button {
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      background: #ffffff;
+      color: #000;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .start-overlay button:hover {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="start-overlay" id="start-overlay">
+    <h1>Фотоальбом с музыкой</h1>
+    <p>Нажмите кнопку ниже, чтобы запустить слайд-шоу и музыку.</p>
+    <button id="start-button">Начать просмотр</button>
+  </div>
+
+  <div class="slideshow-container" id="slideshow"></div>
+
+  <audio id="bg-music" src="Music.mp3" loop></audio>
+
+  <div class="controls">
+    <button class="btn" id="prev-btn">Назад</button>
+    <span class="indicator" id="slide-indicator">1 / 6</span>
+    <button class="btn" id="next-btn">Вперёд</button>
+    <button class="btn" id="play-pause-btn">Пауза слайд-шоу</button>
+    <span class="music-status" id="music-status">Музыка: попытка автозапуска…</span>
+  </div>
+
+  <script>
+    const imagePaths = [
+      "Cup 1.png",
+      "Cup 2.png",
+      "Cup 3.png",
+      "Cup 4.png",
+      "Cup 5.png",
+      "Cup 6.png"
+    ];
+
+    const SLIDE_DURATION = 5000; // 5 секунд на слайд
+
+    const slideshowContainer = document.getElementById("slideshow");
+    const indicator = document.getElementById("slide-indicator");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const playPauseBtn = document.getElementById("play-pause-btn");
+    const musicStatus = document.getElementById("music-status");
+    const audio = document.getElementById("bg-music");
+    const startOverlay = document.getElementById("start-overlay");
+    const startButton = document.getElementById("start-button");
+
+    let currentIndex = 0;
+    let slides = [];
+    let slideshowInterval = null;
+    let isPlaying = true;
+
+    function createSlides() {
+      imagePaths.forEach((src, index) => {
+        const img = document.createElement("img");
+        img.src = src;
+        img.classList.add("slide");
+        if (index === 0) img.classList.add("active");
+        slideshowContainer.appendChild(img);
+        slides.push(img);
+      });
+      updateIndicator();
+    }
+
+    function showSlide(index) {
+      slides.forEach(slide => slide.classList.remove("active"));
+      slides[index].classList.add("active");
+      updateIndicator();
+    }
+
+    function updateIndicator() {
+      indicator.textContent = (currentIndex + 1) + " / " + imagePaths.length;
+    }
+
+    function nextSlide() {
+      currentIndex = (currentIndex + 1) % imagePaths.length;
+      showSlide(currentIndex);
+    }
+
+    function prevSlide() {
+      currentIndex = (currentIndex - 1 + imagePaths.length) % imagePaths.length;
+      showSlide(currentIndex);
+    }
+
+    function startSlideshow() {
+      if (slideshowInterval) return;
+      slideshowInterval = setInterval(nextSlide, SLIDE_DURATION);
+      isPlaying = true;
+      playPauseBtn.textContent = "Пауза слайд-шоу";
+    }
+
+    function pauseSlideshow() {
+      clearInterval(slideshowInterval);
+      slideshowInterval = null;
+      isPlaying = false;
+      playPauseBtn.textContent = "Запустить слайд-шоу";
+    }
+
+    prevBtn.addEventListener("click", () => {
+      pauseSlideshow();
+      prevSlide();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      pauseSlideshow();
+      nextSlide();
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      if (isPlaying) pauseSlideshow();
+      else startSlideshow();
+    });
+
+    window.addEventListener("load", () => {
+      createSlides();
+      startSlideshow();
+
+      const playPromise = audio.play();
+      if (playPromise) {
+        playPromise
+          .then(() => musicStatus.textContent = "Музыка: играет")
+          .catch(() => {
+            startOverlay.style.display = "flex";
+            musicStatus.textContent = "Музыка: ожидает разрешения";
+          });
+      }
+    });
+
+    startButton.addEventListener("click", () => {
+      audio.play().then(() => {
+        musicStatus.textContent = "Музыка: играет";
+      });
+      startOverlay.style.display = "none";
+      startSlideshow();
+    });
+  </script>
+</body>
+</html>
